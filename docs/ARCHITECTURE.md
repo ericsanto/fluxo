@@ -48,6 +48,7 @@ Regras:
 | creditcards | userId, name, institution, limit, closingDay, dueDay, color |
 | debts | userId, name, creditor, kind, totalAmount, installmentsCount, installmentAmount, interestRate, contractDate, firstDueDate, accountId |
 | savingsboxes | userId, name, target, initialBalance, color |
+| investments | userId, name, kind, institution, ticker, quantity, averagePrice, investedAmount, currentAmount, startDate, maturityDate, liquidity, status, notes |
 | goals | userId, name, description, target, startDate, targetDate, priority, category, status, savingsBoxId?, contributions[] |
 | auditlogs | userId, entity, entityId, action, before, after |
 | attachments (GridFS) | comprovantes de movimentações |
@@ -83,6 +84,16 @@ com upsert `$setOnInsert`; reprocessar nunca duplica. Parcelas de cartão/dívid
 - **Patrimônio** = Σ contas + Σ caixinhas − fatura em aberto dos cartões − saldo devedor das dívidas.
 
 Todos os indicadores usam as funções de `modules/ledger` — dashboard, relatórios e insights compartilham as mesmas regras.
+
+### `investments` — carteira
+
+- `modules/investments/service.ts` persiste posições manuais por usuário. O índice usa `(userId, status, kind)`.
+  O cadastro não gera registros no livro-razão e a carteira tem seus próprios totais.
+- `modules/investments/market-data.ts` consulta a brapi no servidor para ações e FIIs ativos com ticker e quantidade.
+  A consulta usa `BRAPI_API_KEY` quando configurada, revalidação de 15 minutos e timeout de 5 segundos por ativo.
+- A página calcula o **valor de mercado** multiplicando a cotação pela quantidade e arredondando para centavos.
+  Sem cotação, usa `currentAmount` do cadastro. **Resultado** = valor atual − valor aplicado.
+  As posições resgatadas permanecem na listagem e ficam fora dos totais da carteira.
 
 ## Ordem de implementação
 

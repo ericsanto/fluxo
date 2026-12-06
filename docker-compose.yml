@@ -19,7 +19,7 @@ services:
 
   app:
     build: .
-    image: fluxo:latest
+    image: "${APP_IMAGE}"
     restart: unless-stopped
     depends_on:
       mongo:

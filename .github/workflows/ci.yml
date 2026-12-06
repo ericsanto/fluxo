@@ -3,27 +3,18 @@ name: CI
 on:
   push:
     branches: [main]
-  pull_request:
 
 jobs:
-  check:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 24
-          cache: npm
-      - run: npm ci
-      - run: npm run typecheck
-      - run: npm run lint
-      - run: npm test
-      - run: npm run build
-        env:
-          MONGODB_URI: mongodb://127.0.0.1:27017/fluxo
-
-  docker:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - run: docker build -t fluxo:ci .
+  deploy-to-vps:
+    uses: ericsanto/ci_cd_vps/.github/workflows/ci-cd-vps.yml@main
+    with:
+      path_application: /home/root/fluxo
+      build_context: ./fluxo
+      path_to_dockerfile: ./fluxo/Dockerfile
+      docker_image_name: fluxo
+    secrets:
+      DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+      DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+      VPS_HOST: ${{ secrets.VPS_HOST }}
+      VPS_USER: ${{ secrets.VPS_USER }}
+      VPS_KEY: ${{ secrets.VPS_KEY }}

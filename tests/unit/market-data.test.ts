@@ -51,4 +51,59 @@ describe("B3 market data", () => {
     expect(result.unavailable).toEqual(["BBAS3"]);
     expect(result.providerConfigured).toBe(true);
   });
+
+  it("serializes concurrent page loads and caches quotes and unknown symbols", async () => {
+    process.env.BRAPI_API_KEY = "secret-token";
+    const now = vi.spyOn(Date, "now").mockReturnValue(1_000);
+    let inFlight = 0;
+    let maxConcurrent = 0;
+    const request = vi.fn(async (input: URL | RequestInfo) => {
+      const ticker = new URL(String(input)).searchParams.get("symbols")!;
+      inFlight++;
+      maxConcurrent = Math.max(maxConcurrent, inFlight);
+      await Promise.resolve();
+      inFlight--;
+      return ticker === "MDIA3F" ? quoteResponse(ticker, 16.5) : new Response(null, { status: 404 });
+    });
+
+    const [first, second] = await Promise.all([
+      getB3Quotes(["MDIA3F", "ITUBA4F"], request),
+      getB3Quotes(["ITUBA4F", "MDIA3F"], request),
+    ]);
+    expect(maxConcurrent).toBe(1);
+    expect(request).toHaveBeenCalledTimes(2);
+    expect(first.quotes.MDIA3F).toMatchObject({ ticker: "MDIA3F", price: 1_650 });
+    expect(first.unavailable).toEqual(["ITUBA4F"]);
+    expect(second).toEqual(first);
+
+    expect(await getB3Quotes(["MDIA3F", "ITUBA4F"], request)).toEqual(first);
+    expect(request).toHaveBeenCalledTimes(2);
+
+    now.mockReturnValue(1_000 + 15 * 60_000);
+    await getB3Quotes(["MDIA3F", "ITUBA4F"], request);
+    expect(request).toHaveBeenCalledTimes(4);
+  });
+
+  it("honors Retry-After across all tickers while continuing to serve cached quotes", async () => {
+    process.env.BRAPI_API_KEY = "secret-token";
+    const now = vi.spyOn(Date, "now").mockReturnValue(1_000);
+    const request = vi.fn()
+      .mockResolvedValueOnce(quoteResponse("VALE3", 68.1))
+      .mockResolvedValueOnce(new Response(null, { status: 429, headers: { "Retry-After": "10" } }))
+      .mockResolvedValueOnce(quoteResponse("BBAS3", 15.33));
+
+    await getB3Quotes(["VALE3"], request);
+    const limited = await getB3Quotes(["BBAS3", "MDIA3F", "VALE3"], request);
+    expect(limited.unavailable).toEqual(["BBAS3", "MDIA3F"]);
+    expect(limited.quotes.VALE3.price).toBe(6_810);
+    expect(request).toHaveBeenCalledTimes(2);
+
+    now.mockReturnValue(10_999);
+    expect((await getB3Quotes(["BBAS3"], request)).unavailable).toEqual(["BBAS3"]);
+    expect(request).toHaveBeenCalledTimes(2);
+
+    now.mockReturnValue(11_000);
+    expect((await getB3Quotes(["BBAS3"], request)).quotes.BBAS3.price).toBe(1_533);
+    expect(request).toHaveBeenCalledTimes(3);
+  });
 });
