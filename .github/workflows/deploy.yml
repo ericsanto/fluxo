@@ -6,11 +6,11 @@ on:
 
 jobs:
   deploy-to-vps:
-    uses: ericsanto/ci_cd_vps/.github/workflows/ci-cd-vps.yml@main
+    uses: ericsanto/ci_cd_vps/.github/workflows/ci_cd.yml@main
     with:
       path_application: /home/root/fluxo
-      build_context: ./fluxo
-      path_to_dockerfile: ./fluxo/Dockerfile
+      build_context: .
+      path_to_dockerfile: ./Dockerfile
       docker_image_name: fluxo
     secrets:
       DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
