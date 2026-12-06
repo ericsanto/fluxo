@@ -8,7 +8,7 @@ jobs:
   deploy-to-vps:
     uses: ericsanto/ci_cd_vps/.github/workflows/ci_cd.yml@main
     with:
-      path_application: root/fluxo
+      path_application: fluxo
       build_context: .
       path_to_dockerfile: ./Dockerfile
       docker_image_name: fluxo
